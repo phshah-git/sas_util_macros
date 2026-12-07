@@ -1,0 +1,7 @@
+{
+  "bundle": "t002_qmodify_mlist",
+  "source_file": "qmodify_mlist.sas",
+  "source_blob_sha": "33aa8e4ba34d297a66aea53775a4ca34d5224dd6",
+  "source_commit": "7b08c0b3f68e6c25a9f57821599fab43412eda71",
+  "notes": "Their qmodify_mlist macro, definition byte-identical, followed by a caller building an IN-list for PROC SQL on a small inline dataset. Only addition: options mstored for the /STORE option."
+}

@@ -1,0 +1,105 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3          /* the macros are declared with /STORE, which needs a stored-macro library */
+4          options mstored sasmstore=work;
+NOTE: Option SASMSTORE changed to WORK.
+5
+6          %macro qmodify_mlist(string, dlm_charlist=%str( ,), add_prefix=, add_suffix=, replace_dlm=) / store source;
+7          %*----------------------------------------------------------------------------*;
+8          %* STRING - list of delimited words                                           *;
+9          %* DLM_CHARLIST - delimiter for words in STRING                               *;
+10         %*                                                                            *;
+11         %* ADD_PREFIX - characters to add before each word in STRING                  *;
+12         %* ADD_SUFFIX - characters to add after each word in STRING                   *;
+13         %*  * NOTE: Above can use substitution regex characters, like $1 to add the   *;
+14         %*          the matched string as a prefix or suffix                          *;
+15         %*                                                                            *;
+16         %* REPLACE_DLM - characters to replace all consecutive delimiters             *;
+17         %*                                                                            *;
+18         %* Common applications:                                                       *;
+19         %*                                                                            *;
+20         %*  - Append prefix for a RENAME= option:                                     *;
+21         %*       %modify_mlist(var1 var2 var3, add_prefix=%str($1=new_))              *;
+22         %*         -> returns: var1=new_var1 var2=new_var2 var3=new_var3              *;
+23         %*                                                                            *;
+24         %*  - Get a comma separated list of quoted values for an IN operator          *;
+25         %*       %modify_mlist(PPN1 PPN2, add_prefix=%bquote(")                       *;
+26         %*                              , add_suffix=%bquote(")                       *;
+27         %*                              , replace_dlm=%str(,)                         *;
+28         %*                     )                                                      *;
+29         %*         -> returns: "PPN1","PPN2"                                          *;
+30         %*                                                                            *;
+31         %* Returned text is macro quoted, primarily used for input to other macros    *;
+32         %*----------------------------------------------------------------------------*;
+33
+34         %if %superq(string) = %then %do;
+35            %put ERROR: [dev] List to modify (first parameter) was not provided.;
+36            %put ERROR: [dev] Macro will ABORT CANCEL.;
+37            %abort cancel;
+38         %end;
+39         %else %if %superq(add_prefix) =  and %superq(add_suffix) = and %superq(replace_dlm) =  %then %do;
+40            %put WARNING: [dev] Neither ADD_PREFIX=, ADD_SUFFIX=, nor replace_dlm= parameters were given.;
+41            %put WARNING: [dev] Supply at least one parameter to utilize this macro.;
+42            %put WARNING: [dev] Original list will be returned.;
+43            %superq(string);
+44         %end;
+45         %else %do;
+46            %* BE SURE TO ESCAPE the charaters in the ADD_PREFIX or ADD_SUFFIX parameters with \
+47               TO MASK PRX METACHARACTERS! E.g. \$ for $ or \\ for \;
+48
+49            %* NOTE: If you provide $1 as a part of the ADD_PREFIX= or ADD_SUFFIX= parameter, that is the same as the captured name ;
+50            %*       So an easy way to get a RENAME= list: %MODIFY_MLIST(&LIST, ADD_PREFIX=%STR($1=new_)) ;
+51
+52            %if %superq(replace_dlm) ne %then %do;
+53               %put NOTE: [dev] delimiting characters (DLM_CHARLIST=%nrstr(%))STR(%superq(dlm_charlist))) replaced with new delimiter string (%superq(replace_dlm));
+54
+55               %let string = %qsysfunc(prxchange(s~[%superq(dlm_charlist)]+~%superq(replace_dlm)~,-1,%superq(string)));
+56               %let dlm_charlist = %superq(replace_dlm);
+57            %end;
+58
+59            %qsysfunc(prxchange(s!([^%superq(dlm_charlist)]+)!%superq(add_prefix)$1%superq(add_suffix)!,-1,%superq(string)))
+60
+61         %end;
+62
+63         %mend qmodify_mlist;
+64
+65         /* Use below for testing */
+66         /* %let list = name varnum type length format label informat; */
+67         /* %put %modify_mlist(&list,add_prefix=pfx,add_suffix=__suffix); */
+68         /* %put %modify_mlist(&list,add_prefix=%bquote('),add_suffix=%bquote(')); */
+69         /* %put %modify_mlist(&list,add_prefix=%bquote('),add_suffix=%bquote('), replace_dlm=%str( , )); */
+70         /*  */
+71         /* %put rename=( %modify_mlist(&list, add_prefix=%str($1=in_), replace_dlm=%str(! )) );*/
+72
+73
+74         %let list = name varnum type length format label informat;
+75         %let q1 = %qmodify_mlist(&list, add_prefix=pfx_, replace_dlm=%str(, ));
+76         %put PREFIXED: &q1;
+77         %let q2 = %qmodify_mlist(1 3, replace_dlm=%str(,));
+78         %put IN-LIST: &q2;
+79
+80         data work.ids;
+81            input id;
+82            datalines;
+86         ;
+87         run;
+NOTE: [dev] delimiting characters (DLM_CHARLIST=)STR( ,)) replaced with new delimiter string (, )
+PREFIXED: pfx_name, pfx_varnum, pfx_type, pfx_length, pfx_format, pfx_label, pfx_informat
+NOTE: [dev] delimiting characters (DLM_CHARLIST=)STR( ,)) replaced with new delimiter string (,)
+IN-LIST: 1,3
+NOTE: DATA WORK.IDS
+
+NOTE: Processing inline DATALINES (3 lines)
+
+NOTE: The data set WORK.IDS has 3 observations and 1 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+88
+89         proc sql;
+90            select id from work.ids where id in (%unquote(&q2));
+91         quit;
+NOTE: PROC SQL 
+
+NOTE: PROC SQL statement used.

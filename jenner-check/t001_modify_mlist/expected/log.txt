@@ -1,0 +1,103 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3          /* the macros are declared with /STORE, which needs a stored-macro library */
+4          options mstored sasmstore=work;
+NOTE: Option SASMSTORE changed to WORK.
+5
+6          %macro modify_mlist(string, dlm_charlist=%str( ,), add_prefix=, add_suffix=, replace_dlm=) / store source;
+7          %*----------------------------------------------------------------------------*;
+8          %* STRING - list of delimited words                                           *;
+9          %* DLM_CHARLIST - delimiter for words in STRING                               *;
+10         %*                                                                            *;
+11         %* ADD_PREFIX - characters to add before each word in STRING                  *;
+12         %* ADD_SUFFIX - characters to add after each word in STRING                   *;
+13         %*  * NOTE: Above can use substitution regex characters, like $1 to add the   *;
+14         %*          the matched string as a prefix or suffix                          *;
+15         %*                                                                            *;
+16         %* REPLACE_DLM - characters to replace all consecutive delimiters             *;
+17         %*                                                                            *;
+18         %* Common applications:                                                       *;
+19         %*                                                                            *;
+20         %*  - Append prefix for a RENAME= option:                                     *;
+21         %*       %modify_mlist(var1 var2 var3, add_prefix=%str($1=new_))              *;
+22         %*         -> returns: var1=new_var1 var2=new_var2 var3=new_var3              *;
+23         %*                                                                            *;
+24         %*  - Get a comma separated list of quoted values for an IN operator          *;
+25         %*       %modify_mlist(PPN1 PPN2, add_prefix=%bquote(")                       *;
+26         %*                              , add_suffix=%bquote(")                       *;
+27         %*                              , replace_dlm=%str(,)                         *;
+28         %*                     )                                                      *;
+29         %*         -> returns: "PPN1","PPN2"                                          *;
+30         %*----------------------------------------------------------------------------*;
+31
+32         %if %superq(string) = %then %do;
+33            %put ERROR: [dev] List to modify (first parameter) was not provided.;
+34            %put ERROR: [dev] Macro will ABORT CANCEL.;
+35            %abort cancel;
+36         %end;
+37         %else %if %superq(add_prefix) =  and %superq(add_suffix) = and %superq(replace_dlm) =  %then %do;
+38            %put WARNING: [dev] Neither ADD_PREFIX=, ADD_SUFFIX=, nor replace_dlm= parameters were given.;
+39            %put WARNING: [dev] Supply at least one parameter to utilize this macro.;
+40            %put WARNING: [dev] Original list will be returned.;
+41            %superq(string);
+42         %end;
+43         %else %do;
+44            %* BE SURE TO ESCAPE the charaters in the ADD_PREFIX or ADD_SUFFIX parameters with \
+45               TO MASK PRX METACHARACTERS! E.g. \$ for $ or \\ for \;
+46
+47            %if %superq(replace_dlm) ne %then %do;
+48               %put NOTE: [dev] delimiting characters (%superq(dlm_charlist)) replaced with new delimiter (%superq(replace_dlm));
+49               %let string = %qsysfunc(prxchange(s~[%superq(dlm_charlist)]+~%superq(replace_dlm)~,-1,%superq(string)));
+50               %let dlm_charlist = %superq(replace_dlm);
+51            %end;
+52
+53            %unquote(%qsysfunc(prxchange(s!([^%superq(dlm_charlist)]+)!%superq(add_prefix)$1%superq(add_suffix)!,-1,%superq(string))))
+54
+55         %end;
+56
+57         %mend modify_mlist;
+58
+59         %let list = name varnum type length format label informat;
+60         %put RENAME: %modify_mlist(&list, add_prefix=%str($1=new_));
+61         %put SUFFIX: %modify_mlist(&list, add_prefix=pfx, add_suffix=__suffix);
+62         %put COMMAS: %modify_mlist(&list, replace_dlm=%str(,));
+63
+64         data work.demo;
+65            length name $8 varnum 8;
+66            name='a'; varnum=1; output;
+67            name='b'; varnum=2; output;
+68         run;
+RENAME: name=new_name varnum=new_varnum type=new_type length=new_length format=new_format label=new_label informat=new_informat
+SUFFIX: pfxname__suffix pfxvarnum__suffix pfxtype__suffix pfxlength__suffix pfxformat__suffix pfxlabel__suffix pfxinformat__suffix
+NOTE: [dev] delimiting characters ( ,) replaced with new delimiter (,)
+COMMAS: name,varnum,type,length,format,label,informat
+NOTE: DATA WORK.DEMO
+
+
+NOTE: The data set WORK.DEMO has 2 observations and 2 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+69
+70         data work.renamed;
+71            set work.demo(rename=(%modify_mlist(name varnum, add_prefix=%str($1=in_))));
+72         run;
+NOTE: DATA WORK.RENAMED
+
+
+NOTE: There were 2 observations read from the data set WORK.DEMO.
+NOTE: The data set WORK.RENAMED has 2 observations and 2 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+73
+74         proc print data=work.renamed;
+75         run;
+NOTE: PROC PRINT data=WORK.RENAMED
+
+
+NOTE: There were 2 observations read from the data set WORK.RENAMED.
+NOTE: PROC PRINT elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds

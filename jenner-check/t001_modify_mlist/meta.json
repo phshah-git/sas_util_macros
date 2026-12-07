@@ -1,0 +1,7 @@
+{
+  "bundle": "t001_modify_mlist",
+  "source_file": "modify_mlist.sas",
+  "source_blob_sha": "c5c3fe3837f44580f2672938be2b68005d2d2014",
+  "source_commit": "7b08c0b3f68e6c25a9f57821599fab43412eda71",
+  "notes": "Their modify_mlist macro, definition byte-identical, followed by a short caller (rename prefix, suffix, comma delimiter, RENAME= in a DATA step). Only addition: options mstored for the /STORE option."
+}

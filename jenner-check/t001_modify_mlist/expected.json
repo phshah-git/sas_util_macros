@@ -1,0 +1,20 @@
+{
+  "_captured_at": "2026-12-07T07:05:07.655101Z",
+  "_captured_run_id": "r_50065bc9dc1a4860a041fb0fae485072",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "RENAME: name=new_name varnum=new_varnum type=new_type length=new_length format=new_format label=new_label informat=new_informat",
+    "NOTE: DATA WORK.DEMO",
+    "NOTE: The data set WORK.DEMO has 2 observations and 2 variables.",
+    "NOTE: DATA WORK.RENAMED"
+  ],
+  "log_does_not_contain": [
+    "ERROR 22-322",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": []
+  }
+}
